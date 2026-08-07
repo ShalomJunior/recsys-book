@@ -1,0 +1,157 @@
+\section{Factorization Machines (FM)}
+\label{sec:factorization_machines}
+
+\subsection{Intuition and Historical Motivation}
+Matrix Factorization (MF) revolutionized recommendation systems by mapping users and items into a joint latent space. However, its structural rigidity is a major limitation: it strictly models the interaction between exactly two entities (User and Item). In real-world industrial systems, particularly in advertising and e-commerce, we have access to rich contextual metadata. For example, knowing the "Time of Day", the "User's Location", or the "Device Type" is highly predictive of a click. 
+
+If we use a standard linear model (like Logistic Regression) on one-hot encoded categorical variables, we fail to capture cross-feature interactions (e.g., the specific interaction between being a "Teenager" and the time being "Midnight"). Polynomial regression can capture pairwise interactions, but fails catastrophically when data is highly sparse because it relies on observing explicit co-occurrences of features in the training set. Steffen Rendle introduced Factorization Machines (FM) in 2010 to solve this exact problem: FM learns a latent vector for \textit{every single feature} and computes interactions via their dot products, generalizing MF to an arbitrary number of contextual variables.
+
+\subsection{Mathematical Definition}
+Let $\mathbf{x} \in \mathbb{R}^n$ be a highly sparse feature vector concatenating all one-hot encoded users, items, and contextual metadata. The Factorization Machine equation of degree 2 (modeling pairwise interactions) is defined as:
+
+\begin{equation}
+    \hat{y}(\mathbf{x}) = w_0 + \sum_{i=1}^{n} w_i x_i + \sum_{i=1}^{n} \sum_{j=i+1}^{n} \langle \mathbf{v}_i, \mathbf{v}_j \rangle x_i x_j
+\end{equation}
+
+Where:
+\begin{itemize}
+    \item $w_0 \in \mathbb{R}$ is the global bias.
+    \item $w_i \in \mathbb{R}$ models the linear impact of the $i$-th feature.
+    \item $\mathbf{v}_i \in \mathbb{R}^k$ is the learned latent vector (embedding) for the $i$-th feature.
+    \item $\langle \mathbf{v}_i, \mathbf{v}_j \rangle$ is the dot product computing the interaction strength between feature $i$ and feature $j$.
+\end{itemize}
+
+\subsection{Detailed Explanation: Why FM Excels in Sparsity}
+\begin{attention}[Breaking the Co-occurrence Constraint]
+In standard polynomial regression, the weight of the interaction between feature $i$ (e.g., "User=Alice") and feature $j$ (e.g., "Genre=Sci-Fi") is a single scalar $w_{i,j}$. If Alice has never watched a Sci-Fi movie in the training data, $x_i x_j$ is always zero, and the model cannot learn $w_{i,j}$. 
+By factorizing the interaction weight into a dot product $\langle \mathbf{v}_i, \mathbf{v}_j \rangle$, the FM allows Alice's embedding $\mathbf{v}_{Alice}$ to be learned from her interactions with other genres, and the Sci-Fi embedding $\mathbf{v}_{SciFi}$ to be learned from other users. The model can thus confidently estimate the interaction $\langle \mathbf{v}_{Alice}, \mathbf{v}_{SciFi} \rangle$ even if they have never co-occurred!
+\end{attention}
+
+\subsection{Real Industry Example}
+Criteo, a global leader in AdTech, relies heavily on Field-Aware Factorization Machines (FFM) for Click-Through Rate (CTR) prediction. In FFM, a feature doesn't just have one latent vector; it has a different latent vector for every "field" (category) it interacts with. This allowed Criteo to process billions of highly sparse advertising logs to predict whether a specific user would click a specific ad on a specific publisher website.
+
+\subsection{Detailed Explanation: The $\mathcal{O}(kn)$ Algebraic Optimization}
+A naive computation of the pairwise interaction term $\sum_{i=1}^{n} \sum_{j=i+1}^{n}$ requires $\mathcal{O}(k n^2)$ operations. For $n=1,000,000$ features, this requires roughly $5 \times 10^{11}$ operations per prediction, which is impossibly slow for real-time serving. 
+
+Steffen Rendle proved a mathematical trick based on the algebraic identity:
+\begin{equation}
+    \left(\sum_{i=1}^n a_i\right)^2 = \sum_{i=1}^n a_i^2 + 2 \sum_{i=1}^{n} \sum_{j=i+1}^{n} a_i a_j
+\end{equation}
+
+By isolating the interaction term and substituting $a_i = v_{i,f} x_i$ for a single latent dimension $f$, we can rewrite the interaction sum:
+\begin{equation}
+    \sum_{i=1}^{n} \sum_{j=i+1}^{n} v_{i,f} v_{j,f} x_i x_j = \frac{1}{2} \left( \left(\sum_{i=1}^n v_{i,f} x_i\right)^2 - \sum_{i=1}^n v_{i,f}^2 x_i^2 \right)
+\end{equation}
+
+Summing this over all $k$ latent dimensions gives the final optimized formula:
+\begin{equation}
+    \sum_{i=1}^{n} \sum_{j=i+1}^{n} \langle \mathbf{v}_i, \mathbf{v}_j \rangle x_i x_j = \frac{1}{2} \sum_{f=1}^{k} \left( \left(\sum_{i=1}^n v_{i,f} x_i\right)^2 - \sum_{i=1}^n v_{i,f}^2 x_i^2 \right)
+\end{equation}
+
+\begin{attention}[Intuition of the Trick]
+The optimization does not change \textit{what} is being computed, only \textit{how}. The trick computes all interactions (including a feature interacting with itself via the square of the sum), subtracts the unwanted self-interactions, and divides by 2 because every pair $(i,j)$ was counted twice. This reduces the complexity to a highly efficient $\mathcal{O}(kn)$, making FM deployable at planetary scale.
+\end{attention}
+
+\subsection*{Top Interview Question}
+\textbf{How do Factorization Machines generalize Matrix Factorization?}
+\newline \textit{Expected focus}: Demonstrate that if the input vector $\mathbf{x}$ consists solely of two one-hot encoded variables (one for the User, one for the Item) with no other metadata, the FM equation algebraically collapses exactly into the biased Matrix Factorization equation: $\hat{r}_{u,i} = w_0 + w_u + w_i + \mathbf{v}_u \cdot \mathbf{v}_i$.
+
+
+\section{Neural Collaborative Filtering (NCF)}
+\label{sec:ncf}
+
+\subsection{Intuition and Historical Motivation}
+While FM allows for arbitrary contexts, its interaction function is still strictly restricted to a linear dot product $\langle \mathbf{v}_i, \mathbf{v}_j \rangle$. The dot product essentially assumes that the relationship between latent dimensions is uniform and independent. In 2017, the Neural Collaborative Filtering (NCF) framework proposed replacing this rigid inner product with a Multi-Layer Perceptron (MLP) to learn arbitrary, highly complex, non-linear functions of the latent features.
+
+\subsection{Mathematical Definition}
+NCF defines a dual-architecture. First, it computes Generalized Matrix Factorization (GMF), which applies a learned weight vector $\mathbf{h}$ to the element-wise product of the embeddings. Second, it passes separate embeddings through an MLP.
+
+Let $\mathbf{p}_u$ and $\mathbf{q}_i$ be the user and item embeddings. 
+The GMF branch output is:
+\begin{equation}
+    \phi^{GMF} = \mathbf{p}_u^{GMF} \odot \mathbf{q}_i^{GMF}
+\end{equation}
+The MLP branch concatenates the embeddings and passes them through dense layers activated by ReLU:
+\begin{equation}
+    \phi^{MLP} = \text{MLP}\left( \begin{bmatrix} \mathbf{p}_u^{MLP} \\ \mathbf{q}_i^{MLP} \end{bmatrix} \right)
+\end{equation}
+
+The final NeuMF (Neural Matrix Factorization) prediction concatenates both representations and applies a final dense layer with a Sigmoid activation (for implicit feedback probabilities):
+\begin{equation}
+    \hat{y}_{u,i} = \sigma\left( \mathbf{W}^T \begin{bmatrix} \phi^{GMF} \\ \phi^{MLP} \end{bmatrix} \right)
+\end{equation}
+
+\subsection{Detailed Explanation}
+The fundamental shift here is that the network is allowed to learn the interaction function itself, rather than assuming it is a dot product. If a dataset requires a complex polynomial or conditional logic to explain an interaction, the universal approximation theorem guarantees that the MLP branch can theoretically model it, providing far greater expressivity than classical MF.
+
+\subsection{Common Pitfalls}
+\begin{attention}[Overfitting on Sparse IDs]
+Deep neural networks are notoriously data-hungry. While NCF is highly expressive, applying deep MLPs to embeddings trained on highly sparse categorical IDs (like user\_id) often leads to catastrophic overfitting. In many rigorous independent evaluations, carefully tuned classical dot-product algorithms (like ALS or BPR) routinely outperform complex MLP-based architectures on sparse datasets. MLPs excel primarily when rich dense continuous features are available.
+\end{attention}
+
+\subsection*{Top Interview Question}
+\textbf{Why does NeuMF use separate embeddings for the GMF branch and the MLP branch?}
+\newline \textit{Expected focus}: Forcing both branches to share the same embeddings restricts their capacity. The optimal latent space structure for a linear element-wise product (GMF) is mathematically different from the optimal latent space for a deep non-linear transformation (MLP). Training separate embeddings provides maximum flexibility.
+
+
+\section{The Two-Tower Architecture (Retrieval)}
+\label{sec:two_tower}
+
+\subsection{Intuition and Historical Motivation}
+A modern industrial recommender system cannot score every item for every user. If YouTube has 1 billion videos, passing 1 billion $(user, item)$ pairs through a deep NCF network to find the top 10 would take hours for a single user request. 
+To solve this, the industry universally adopted a two-stage pipeline: \textbf{Retrieval} (Candidate Generation) and \textbf{Ranking}. The Two-Tower architecture is the gold standard for the Retrieval phase. It sacrifices extreme expressivity (like NCF) for extreme speed, narrowing down 1 billion items to 1,000 highly relevant candidates in under 10 milliseconds.
+
+\subsection{Mathematical Definition}
+The architecture consists of two separate, independent neural networks ("Towers"). 
+1. The \textbf{User Tower} takes all user context (history, demographics, time) and outputs a dense vector $\mathbf{u} \in \mathbb{R}^k$.
+2. The \textbf{Item Tower} takes all item metadata (title text, tags, video features) and outputs a dense vector $\mathbf{v} \in \mathbb{R}^k$.
+
+The critical architectural constraint is the late-crossing restriction: the towers cannot communicate. The final score is computed by a strict dot product (or cosine similarity) at the very top:
+\begin{equation}
+    \hat{y}(user, item) = \langle f_{user}(X_{user}), g_{item}(X_{item}) \rangle = \mathbf{u} \cdot \mathbf{v}
+\end{equation}
+
+\subsection{Detailed Explanation: Why the Late-Crossing Constraint?}
+\begin{attention}[Approximate Nearest Neighbors (ANN)]
+Why don't we concatenate the user and item features and pass them through a joint MLP? Because of the \textbf{serving constraint}. 
+Because the Item Tower is completely independent of the User Tower, YouTube can pre-compute the embeddings $\mathbf{v}$ for all 1 billion videos offline and load them into a vector database (like FAISS). At inference time (when the user opens the app), the system performs one forward pass of the User Tower to get $\mathbf{u}$. Finding the highest $\mathbf{u} \cdot \mathbf{v}$ scores is then mathematically reduced to a Maximum Inner Product Search (MIPS) in a metric space, which FAISS solves in milliseconds using graph algorithms (like HNSW) or clustering (like IVF), completely bypassing the need to evaluate 1 billion neural networks.
+\end{attention}
+
+\subsection{Real Industry Example}
+YouTube's 2016 Candidate Generation network popularized this exact architecture. By mapping a user's watched video history (averaged embeddings) and search tokens into a dense vector, and matching it against pre-computed video embeddings using locality-sensitive hashing, they achieved unprecedented real-time personalization at a planetary scale.
+
+\subsection*{Top Interview Question}
+\textbf{In a Two-Tower model, how do we handle features that depend on both the user and the item simultaneously (e.g., "distance between user location and restaurant location")?}
+\newline \textit{Expected focus}: Demonstrate architectural understanding. Because the towers are strictly independent to allow offline indexing, cross-features \textbf{cannot} be used in the Two-Tower Retrieval phase. They must be deferred to the subsequent Ranking phase, where a heavier model (like an MLP or Tree) evaluates only the top 1,000 candidates and can freely compute joint features.
+
+\section{LightFM (Hybrid Recommendation)}
+\label{sec:lightfm}
+
+\subsection{Intuition and Historical Motivation}
+Matrix Factorization suffers fatally from the \textbf{Cold-Start Problem}: if a new user signs up, they have no interaction history, so the model cannot learn a latent vector $\mathbf{p}_u$ for them. Conversely, Factorization Machines can handle user metadata (age, location), but modeling them strictly through FM equations can be overly complex and slow to train for standard collaborative filtering tasks.
+
+Maciej Kula introduced LightFM in 2015 to elegantly bridge the gap between pure Collaborative Filtering and pure Content-Based Filtering. The intuition is simple: instead of learning a single opaque embedding for "User Alice", what if we represent Alice as the sum of embeddings of her \textit{features}? 
+
+\subsection{Mathematical Definition}
+In LightFM, a user $u$ is defined by a set of metadata features $f \in \mathcal{F}_u$ (e.g., ID=Alice, City=Paris, AgeGroup=20s). Each feature $f$ is assigned a latent embedding $\mathbf{e}_f^U \in \mathbb{R}^k$ and a scalar bias $b_f^U$.
+The final user representation $\mathbf{q}_u$ and user bias $b_u$ are simply the sum of their constituent feature representations:
+\begin{equation}
+    \mathbf{q}_u = \sum_{f \in \mathcal{F}_u} \mathbf{e}_f^U \quad \text{and} \quad b_u = \sum_{f \in \mathcal{F}_u} b_f^U
+\end{equation}
+
+Similarly, an item $i$ defined by features $g \in \mathcal{F}_i$ is represented as:
+\begin{equation}
+    \mathbf{p}_i = \sum_{g \in \mathcal{F}_i} \mathbf{e}_g^I \quad \text{and} \quad b_i = \sum_{g \in \mathcal{F}_i} b_g^I
+\end{equation}
+
+The prediction is then computed exactly like biased Matrix Factorization:
+\begin{equation}
+    \hat{r}_{u,i} = b_u + b_i + \mathbf{q}_u \cdot \mathbf{p}_i^T
+\end{equation}
+LightFM trains these embeddings using the Pairwise BPR loss function (or WARP loss) introduced in Chapter 2.
+
+\subsection{Detailed Explanation: Solving the Cold-Start}
+If a completely new user joins from Paris in their 20s, they have no User ID embedding yet. However, the model has already learned highly robust embeddings for $\mathbf{e}_{City=Paris}$ and $\mathbf{e}_{AgeGroup=20s}$ from thousands of other users. By summing these existing feature embeddings, LightFM instantly generates a competent "warm-start" vector $\mathbf{q}_u$ for the new user on their very first day. 
+
+\subsection{Real Industry Example}
+Lyst, a major fashion e-commerce platform, developed LightFM to handle their massive inventory churn. In fast-fashion, thousands of new clothing items (cold items) are added daily. By representing new dresses as the sum of their metadata embeddings (Brand=Gucci + Color=Red + Category=Dress), LightFM allowed Lyst to immediately recommend brand new items to users who historically preferred those specific features.

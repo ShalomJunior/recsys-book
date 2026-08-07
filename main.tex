@@ -1,0 +1,177 @@
+\documentclass[11pt,a4paper,twoside]{book}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{libertine}
+\usepackage[varqu,varl]{inconsolata}
+\usepackage{amsmath, amssymb, mathrsfs}
+\usepackage{amsthm}
+\usepackage[libertine]{newtxmath}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{geometry}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage[table,xcdraw,dvipsnames]{xcolor}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,citecolor=brown,linkcolor=blue,urlcolor=blue}
+\usepackage{cite}
+
+\geometry{a4paper, margin=1.2in, headheight=15pt}
+
+% Chapter formatting (like the PDF: 1/3 down the page, Chapitre X, Title)
+\titleformat{\chapter}[display]
+  {\normalfont\sffamily\Huge\bfseries}{\chaptertitlename\ \thechapter}{20pt}{\Huge}
+\titlespacing*{\chapter}{0pt}{50pt}{40pt}
+
+% Header and Footer (No lines, alternating page numbers and titles)
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt} % No horizontal line
+\renewcommand{\footrulewidth}{0pt}
+
+% Even pages: Page # Left, Chapter Title Right
+\fancyhead[LE]{\thepage}
+\fancyhead[RE]{\itshape\nouppercase{\leftmark}}
+
+% Odd pages: Section Title Left, Page # Right
+\fancyhead[LO]{\itshape\nouppercase{\rightmark}}
+\fancyhead[RO]{\thepage}
+
+% Redefine chaptermark and sectionmark
+\renewcommand{\chaptermark}[1]{\markboth{\chaptername\ \thechapter.\ #1}{}}
+\renewcommand{\sectionmark}[1]{\markright{\thesection.\ #1}}
+
+\usepackage[most]{tcolorbox}
+
+% Custom environments for Exemples and Attention (Styled like paper's InstructionBox)
+\newtcolorbox{exemple}[1][Exemple]{
+  enhanced,
+  colback=gray!3,
+  colframe=gray!70!black,
+  boxrule=0.5pt,
+  arc=2mm,
+  left=2mm,right=2mm,top=2mm,bottom=2mm,
+  drop fuzzy shadow,
+  fonttitle=\bfseries\large,
+  coltitle=white,
+  colbacktitle=black!92,
+  attach boxed title to top left={xshift=2mm,yshift=-2mm},
+  boxed title style={
+    size=small,
+    frame hidden,
+    interior style={fill=black!92},
+    top=1mm,bottom=1mm,left=2mm,right=2mm,
+    sharp corners,
+  },
+  title={#1},
+  fontupper=\small
+}
+
+\newtcolorbox{attention}[1][Attention]{
+  enhanced,
+  colback=gray!3,
+  colframe=red!70!black,
+  boxrule=0.5pt,
+  arc=2mm,
+  left=2mm,right=2mm,top=2mm,bottom=2mm,
+  drop fuzzy shadow,
+  fonttitle=\bfseries\large,
+  coltitle=white,
+  colbacktitle=red!80!black,
+  attach boxed title to top left={xshift=2mm,yshift=-2mm},
+  boxed title style={
+    size=small,
+    frame hidden,
+    interior style={fill=red!80!black},
+    top=1mm,bottom=1mm,left=2mm,right=2mm,
+    sharp corners,
+  },
+  title={#1},
+  fontupper=\small\itshape
+}
+
+% Definition environment
+\newtheoremstyle{defstyle}
+  {\topsep}   % ABOVESPACE
+  {\topsep}   % BELOWSPACE
+  {\itshape}  % BODYFONT
+  {0pt}       % INDENT (empty value is the same as 0pt)
+  {\bfseries} % HEADFONT
+  {}          % HEADPUNCT
+  {5pt plus 1pt minus 1pt} % HEADSPACE
+  {}          % CUSTOM-HEAD-SPEC
+\theoremstyle{defstyle}
+\newtheorem{definition}{Définition}[chapter]
+\renewcommand{\qedsymbol}{$\blacksquare$}
+
+
+\begin{document}
+
+\frontmatter
+\begin{titlepage}
+    \begin{tikzpicture}[remember picture,overlay]
+        % Background shading
+        \fill[gray!5] (current page.south west) rectangle (current page.north east);
+        
+        % Left accent strip
+        \fill[gray!80!black] (current page.north west) rectangle ([xshift=2cm]current page.south west);
+        
+        % Abstract geometric network pattern (representing recommender systems)
+        \begin{scope}[shift={(current page.center)}, opacity=0.3, scale=2.5]
+            \foreach \i in {-2,...,2} {
+                \foreach \j in {-3,...,3} {
+                    \draw[gray!60, thick] (\i*1.8 - 0.5, \j*2 + 0.3) -- (\i*2 + 1, \j*1.5 - 1);
+                    \fill[gray!80!black] (\i*1.8 - 0.5, \j*2 + 0.3) circle (2pt);
+                    \fill[gray!60] (\i*2 + 1, \j*1.5 - 1) circle (1.5pt);
+                }
+            }
+        \end{scope}
+    \end{tikzpicture}
+    
+    \vspace*{4cm}
+    
+    \begin{flushleft}
+        \hspace{2.5cm}
+        \begin{minipage}{0.85\linewidth}
+            \sffamily
+            {\fontsize{45}{55}\selectfont\bfseries\color{gray!80!black} Modern\\[0.3em] Recommender\\[0.3em] Systems \par}
+            \vspace{1.5cm}
+            {\Large\color{gray!70!black} From Classical Collaborative Filtering \\ to Deep Architectures \par}
+            \vspace{5cm}
+            {\Large\bfseries\color{gray!80!black} MasterJS \par}
+            \vfill
+            {\large\color{gray!80!black} \today \par}
+            \vspace{2cm}
+        \end{minipage}
+    \end{flushleft}
+\end{titlepage}
+
+\chapter*{Acknowledgments}
+This book is the culmination of an intensive journey into the field of modern recommender systems. It was written concurrently with my own deep dive into the subject, serving both as a personal learning ledger and a comprehensive resource for others navigating the transition from classical algorithms to deep learning architectures. 
+
+During the research and writing process, I relied on extensive, iterative discussions with Large Language Models (LLMs) to clarify complex concepts, debate structural paradigms, and test my understanding of the material. Furthermore, these AI assistants provided invaluable technical support in typesetting the intricate \LaTeX{} environments and designing the professional visual layout of this manuscript. Their contribution as conversational learning partners and formatting engines significantly accelerated the realization of this book.
+
+\tableofcontents
+
+\mainmatter
+
+\chapter{Classical Recommendation}
+\input{chapters/01_classical_recommendation}
+
+\chapter{Matrix Factorization (Explicit)}
+\input{chapters/02_matrix_factorization}
+
+\chapter{Deep Architectures \& Factorization Machines}
+\input{chapters/03_deep_architectures}
+
+\chapter{Learning to Rank (LTR) and Tree-Based Models}
+\input{chapters/04_learning_to_rank}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

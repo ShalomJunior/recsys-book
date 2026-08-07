@@ -1,0 +1,88 @@
+\contentsline {chapter}{\numberline {1}Classical Recommendation}{1}{chapter.1}%
+\contentsline {section}{\numberline {1.1}Evaluation Metrics (NDCG, MAP)}{1}{section.1.1}%
+\contentsline {subsection}{\numberline {1.1.1}Intuition and Historical Motivation}{1}{subsection.1.1.1}%
+\contentsline {subsection}{\numberline {1.1.2}Mathematical Definition: Precision@K and Recall@K}{1}{subsection.1.1.2}%
+\contentsline {subsection}{\numberline {1.1.3}Mathematical Definition: MAP@K}{1}{subsection.1.1.3}%
+\contentsline {subsection}{\numberline {1.1.4}Mathematical Definition: NDCG}{2}{subsection.1.1.4}%
+\contentsline {subsection}{\numberline {1.1.5}Simple Example}{2}{subsection.1.1.5}%
+\contentsline {subsection}{\numberline {1.1.6}Real Industry Example}{2}{subsection.1.1.6}%
+\contentsline {subsection}{\numberline {1.1.7}Common Pitfalls}{2}{subsection.1.1.7}%
+\contentsline {section}{\numberline {1.2}Content-Based Filtering}{3}{section.1.2}%
+\contentsline {subsection}{\numberline {1.2.1}Intuition and Historical Motivation}{3}{subsection.1.2.1}%
+\contentsline {subsection}{\numberline {1.2.2}Mathematical Definition}{3}{subsection.1.2.2}%
+\contentsline {subsection}{\numberline {1.2.3}Simple Example}{4}{subsection.1.2.3}%
+\contentsline {subsection}{\numberline {1.2.4}Real Industry Example}{4}{subsection.1.2.4}%
+\contentsline {subsection}{\numberline {1.2.5}Common Pitfalls}{4}{subsection.1.2.5}%
+\contentsline {section}{\numberline {1.3}User-Based Collaborative Filtering}{4}{section.1.3}%
+\contentsline {subsection}{\numberline {1.3.1}Intuition and Historical Motivation}{4}{subsection.1.3.1}%
+\contentsline {subsection}{\numberline {1.3.2}Mathematical Definition}{5}{subsection.1.3.2}%
+\contentsline {subsection}{\numberline {1.3.3}Simple Example}{5}{subsection.1.3.3}%
+\contentsline {subsection}{\numberline {1.3.4}Real Industry Example}{5}{subsection.1.3.4}%
+\contentsline {subsection}{\numberline {1.3.5}Common Pitfalls}{6}{subsection.1.3.5}%
+\contentsline {section}{\numberline {1.4}Item-Based Collaborative Filtering}{6}{section.1.4}%
+\contentsline {subsection}{\numberline {1.4.1}Intuition and Historical Motivation}{6}{subsection.1.4.1}%
+\contentsline {subsection}{\numberline {1.4.2}Mathematical Definition}{6}{subsection.1.4.2}%
+\contentsline {subsection}{\numberline {1.4.3}Simple Example}{7}{subsection.1.4.3}%
+\contentsline {subsection}{\numberline {1.4.4}Real Industry Example}{7}{subsection.1.4.4}%
+\contentsline {subsection}{\numberline {1.4.5}Common Pitfalls}{7}{subsection.1.4.5}%
+\contentsline {subsection}{\numberline {1.4.6}Link to Future Chapters}{7}{subsection.1.4.6}%
+\contentsline {chapter}{\numberline {2}Matrix Factorization (Explicit)}{9}{chapter.2}%
+\contentsline {section}{\numberline {2.1}The Latent Factor Model (FunkSVD)}{9}{section.2.1}%
+\contentsline {subsection}{\numberline {2.1.1}Intuition and Historical Motivation}{9}{subsection.2.1.1}%
+\contentsline {subsection}{\numberline {2.1.2}Mathematical Definition}{9}{subsection.2.1.2}%
+\contentsline {subsection}{\numberline {2.1.3}Detailed Explanation: SVD vs. FunkSVD}{10}{subsection.2.1.3}%
+\contentsline {subsection}{\numberline {2.1.4}Simple Example}{10}{subsection.2.1.4}%
+\contentsline {subsection}{\numberline {2.1.5}Real Industry Example}{10}{subsection.2.1.5}%
+\contentsline {subsection}{\numberline {2.1.6}Common Pitfalls}{10}{subsection.2.1.6}%
+\contentsline {section}{\numberline {2.2}Incorporating Biases}{11}{section.2.2}%
+\contentsline {subsection}{\numberline {2.2.1}Intuition and Historical Motivation}{11}{subsection.2.2.1}%
+\contentsline {subsection}{\numberline {2.2.2}Mathematical Definition}{11}{subsection.2.2.2}%
+\contentsline {subsection}{\numberline {2.2.3}Simple Example}{12}{subsection.2.2.3}%
+\contentsline {subsection}{\numberline {2.2.4}Common Pitfalls}{12}{subsection.2.2.4}%
+\contentsline {section}{\numberline {2.3}Alternating Least Squares (ALS) and Implicit Feedback}{12}{section.2.3}%
+\contentsline {subsection}{\numberline {2.3.1}Intuition and Historical Motivation}{12}{subsection.2.3.1}%
+\contentsline {subsection}{\numberline {2.3.2}Mathematical Definition: ALS}{12}{subsection.2.3.2}%
+\contentsline {subsection}{\numberline {2.3.3}Mathematical Proof of ALS Parallelizability vs. SGD}{13}{subsection.2.3.3}%
+\contentsline {subsection}{\numberline {2.3.4}Mathematical Definition: Implicit Feedback}{13}{subsection.2.3.4}%
+\contentsline {subsection}{\numberline {2.3.5}Real Industry Example}{13}{subsection.2.3.5}%
+\contentsline {section}{\numberline {2.4}Bayesian Personalized Ranking (BPR)}{13}{section.2.4}%
+\contentsline {subsection}{\numberline {2.4.1}Intuition and Historical Motivation}{13}{subsection.2.4.1}%
+\contentsline {subsection}{\numberline {2.4.2}Mathematical Definition}{14}{subsection.2.4.2}%
+\contentsline {subsection}{\numberline {2.4.3}Detailed Explanation}{14}{subsection.2.4.3}%
+\contentsline {subsection}{\numberline {2.4.4}Real Industry Example}{14}{subsection.2.4.4}%
+\contentsline {subsection}{\numberline {2.4.5}Common Pitfalls}{15}{subsection.2.4.5}%
+\contentsline {subsection}{\numberline {2.4.6}Link to Future Chapters}{15}{subsection.2.4.6}%
+\contentsline {chapter}{\numberline {3}Deep Architectures \& Factorization Machines}{17}{chapter.3}%
+\contentsline {section}{\numberline {3.1}Factorization Machines (FM)}{17}{section.3.1}%
+\contentsline {subsection}{\numberline {3.1.1}Intuition and Historical Motivation}{17}{subsection.3.1.1}%
+\contentsline {subsection}{\numberline {3.1.2}Mathematical Definition}{17}{subsection.3.1.2}%
+\contentsline {subsection}{\numberline {3.1.3}Detailed Explanation: Why FM Excels in Sparsity}{18}{subsection.3.1.3}%
+\contentsline {subsection}{\numberline {3.1.4}Real Industry Example}{18}{subsection.3.1.4}%
+\contentsline {subsection}{\numberline {3.1.5}Detailed Explanation: The $\mathcal {O}(kn)$ Algebraic Optimization}{18}{subsection.3.1.5}%
+\contentsline {section}{\numberline {3.2}Neural Collaborative Filtering (NCF)}{19}{section.3.2}%
+\contentsline {subsection}{\numberline {3.2.1}Intuition and Historical Motivation}{19}{subsection.3.2.1}%
+\contentsline {subsection}{\numberline {3.2.2}Mathematical Definition}{19}{subsection.3.2.2}%
+\contentsline {subsection}{\numberline {3.2.3}Detailed Explanation}{19}{subsection.3.2.3}%
+\contentsline {subsection}{\numberline {3.2.4}Common Pitfalls}{19}{subsection.3.2.4}%
+\contentsline {section}{\numberline {3.3}The Two-Tower Architecture (Retrieval)}{20}{section.3.3}%
+\contentsline {subsection}{\numberline {3.3.1}Intuition and Historical Motivation}{20}{subsection.3.3.1}%
+\contentsline {subsection}{\numberline {3.3.2}Mathematical Definition}{20}{subsection.3.3.2}%
+\contentsline {subsection}{\numberline {3.3.3}Detailed Explanation: Why the Late-Crossing Constraint?}{20}{subsection.3.3.3}%
+\contentsline {subsection}{\numberline {3.3.4}Real Industry Example}{20}{subsection.3.3.4}%
+\contentsline {section}{\numberline {3.4}LightFM (Hybrid Recommendation)}{21}{section.3.4}%
+\contentsline {subsection}{\numberline {3.4.1}Intuition and Historical Motivation}{21}{subsection.3.4.1}%
+\contentsline {subsection}{\numberline {3.4.2}Mathematical Definition}{21}{subsection.3.4.2}%
+\contentsline {subsection}{\numberline {3.4.3}Detailed Explanation: Solving the Cold-Start}{21}{subsection.3.4.3}%
+\contentsline {subsection}{\numberline {3.4.4}Real Industry Example}{22}{subsection.3.4.4}%
+\contentsline {chapter}{\numberline {4}Learning to Rank (LTR) and Tree-Based Models}{23}{chapter.4}%
+\contentsline {section}{\numberline {4.1}The Ranking Pipeline (Retrieval vs. Ranking)}{23}{section.4.1}%
+\contentsline {subsection}{\numberline {4.1.1}Intuition and Historical Motivation}{23}{subsection.4.1.1}%
+\contentsline {section}{\numberline {4.2}Learning to Rank: Pointwise, Pairwise, Listwise}{23}{section.4.2}%
+\contentsline {subsection}{\numberline {4.2.1}Pointwise Ranking}{23}{subsection.4.2.1}%
+\contentsline {subsection}{\numberline {4.2.2}Pairwise Ranking}{24}{subsection.4.2.2}%
+\contentsline {subsection}{\numberline {4.2.3}Listwise Ranking}{24}{subsection.4.2.3}%
+\contentsline {section}{\numberline {4.3}Tree-Based Ranking (LambdaMART / XGBoost)}{24}{section.4.3}%
+\contentsline {subsection}{\numberline {4.3.1}Intuition and Historical Motivation}{24}{subsection.4.3.1}%
+\contentsline {subsection}{\numberline {4.3.2}Mathematical Definition: LambdaMART}{24}{subsection.4.3.2}%
+\contentsline {subsection}{\numberline {4.3.3}Real Industry Example}{25}{subsection.4.3.3}%
+\contentsline {subsection}{\numberline {4.3.4}Common Pitfalls}{25}{subsection.4.3.4}%

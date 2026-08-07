@@ -1,0 +1,67 @@
+\section{The Ranking Pipeline (Retrieval vs. Ranking)}
+\label{sec:ranking_pipeline}
+
+\subsection{Intuition and Historical Motivation}
+As introduced in the Two-Tower architecture, a modern industrial recommendation system (like YouTube or Netflix) cannot score every item in the catalog for every user. The computational cost is simply too high. Therefore, the system is structurally divided into a multi-stage funnel:
+
+\begin{enumerate}
+    \item \textbf{Retrieval (Candidate Generation)}: Extremely fast, highly scalable models (like Two-Tower or ALS) filter the catalog from 1 billion items down to roughly 1,000 candidates. The goal here is high \textit{Recall}—we want to make sure the best items aren't missed, but precision doesn't need to be perfect.
+    \item \textbf{Ranking (Scoring)}: A much heavier, highly expressive model takes the 1,000 candidates and scores them precisely. Because $N$ is small, this model can compute complex cross-features (e.g., "distance between user and restaurant"). The goal here is high \textit{Precision}.
+\end{enumerate}
+
+This chapter focuses exclusively on the algorithms powering the final Ranking stage, a field known as \textbf{Learning to Rank (LTR)}.
+
+\section{Learning to Rank: Pointwise, Pairwise, Listwise}
+\label{sec:ltr_paradigms}
+
+\subsection{Pointwise Ranking}
+In the pointwise approach, the ranking problem is reduced to a standard regression or classification task. The model looks at a single $(user, item)$ pair and tries to predict an absolute score (e.g., probability of click, or predicted rating).
+
+\textbf{Example}: Logistic Regression for Click-Through Rate (CTR).
+\begin{equation}
+    \mathcal{L}_{Pointwise} = - \sum_{i} \left[ y_i \log(\hat{y}_i) + (1 - y_i) \log(1 - \hat{y}_i) \right]
+\end{equation}
+\textbf{Drawback}: Pointwise models ignore the fact that items are ultimately presented as a sorted list. A model might perfectly predict that Item A has a $0.8$ CTR and Item B has a $0.9$ CTR, but if the user only looks at the top 1 item, the absolute values don't matter, only their relative order.
+
+\subsection{Pairwise Ranking}
+Pairwise ranking explicitly forces the model to learn the \textit{relative order} between two items. Instead of predicting an absolute score, the model is trained on triplets $(u, i, j)$ and must predict whether the user prefers item $i$ over item $j$.
+
+\textbf{Example}: Bayesian Personalized Ranking (BPR) or RankNet.
+\textbf{Advantage}: By focusing on the relative distance $\hat{x}_{u,i} - \hat{x}_{u,j}$, pairwise models inherently optimize for the correct ordering, heavily outperforming pointwise models in ranking metrics like AUC.
+
+\subsection{Listwise Ranking}
+Listwise ranking takes the paradigm to its logical conclusion: it evaluates the entire ranked list of items simultaneously. The loss function directly approximates non-differentiable ranking metrics like NDCG or MAP.
+
+\textbf{Example}: LambdaRank, LambdaMART.
+\textbf{Advantage}: Listwise models are position-aware. In Pairwise learning, swapping Rank 1 and Rank 2 incurs the same penalty as swapping Rank 99 and Rank 100. In Listwise learning, the penalty is dynamically scaled based on the position (because swapping the top items destroys NDCG far more than swapping items at the bottom).
+
+\section{Tree-Based Ranking (LambdaMART / XGBoost)}
+\label{sec:tree_ranking}
+
+\subsection{Intuition and Historical Motivation}
+While deep neural networks (like NCF) dominate academic research, Gradient Boosted Decision Trees (GBDTs)—specifically XGBoost and LightGBM—have historically dominated industry ranking systems and Kaggle competitions. 
+Why? Because the final ranking stage relies heavily on dense, continuous features (e.g., "user historical CTR in the last 7 days", "item view count velocity", "user-item similarity score from the retrieval model"). Trees natively excel at learning complex, non-linear thresholds on continuous tabular data without requiring massive feature scaling or embedding layers.
+
+\subsection{Mathematical Definition: LambdaMART}
+LambdaMART is a listwise GBDT algorithm. Because sorting operations (required for NDCG) are mathematically non-differentiable (a step function), we cannot use standard Gradient Descent. 
+LambdaRank solves this by cleverly defining the \textit{gradients} directly, bypassing the need for a differentiable loss function. These empirical gradients are called $\lambda$ (Lambdas).
+
+For a pair of items $i$ (relevant) and $j$ (irrelevant), the $\lambda_{i,j}$ gradient is proportional to the difference in their predicted scores, scaled by the exact change in NDCG ($\Delta NDCG$) if they were to swap positions in the current ranked list:
+\begin{equation}
+    \lambda_{i,j} = \frac{-\sigma}{1 + e^{\sigma(s_i - s_j)}} |\Delta NDCG|
+\end{equation}
+
+MART (Multiple Additive Regression Trees) is then used to fit regression trees to these $\lambda$ gradients. 
+If an irrelevant item is currently ranked above a highly relevant item at the top of the list, $|\Delta NDCG|$ will be massive, and the $\lambda$ gradient will violently pull the relevant item up and push the irrelevant item down during the next tree split.
+
+\subsection{Real Industry Example}
+For years, Yahoo!, Bing, and Airbnb used variants of LambdaMART (via XGBoost) for their core search and ranking engines. Airbnb's famous engineering blog posts detail how transitioning their ranking layer to gradient-boosted trees drastically improved their booking conversion rates by naturally capturing complex thresholds (e.g., "If price > 200 AND distance < 5km AND reviews > 50, then probability = high").
+
+\subsection{Common Pitfalls}
+\begin{attention}[The Curse of High Cardinality IDs]
+Trees cannot natively handle high-cardinality categorical features (like User ID or Item ID). If you have $10$ million items, one-hot encoding them into a tree will instantly destroy it (the tree would need infinite depth to split on every ID). Therefore, in the Ranking stage, IDs are generally discarded, and models rely entirely on dense statistical features (e.g., historical CTR) or pre-trained embeddings outputted by the Retrieval stage.
+\end{attention}
+
+\subsection*{Top Interview Question}
+\textbf{Why do Listwise ranking algorithms like LambdaMART scale the gradient by $|\Delta NDCG|$?}
+\newline \textit{Expected focus}: Position bias. In a Pairwise model, every mistake is penalized equally. By multiplying the gradient by the change in NDCG, LambdaMART forces the decision trees to focus almost entirely on fixing mistakes at the very top of the ranking list (Rank 1-5), ignoring mistakes at the bottom (Rank 90-100) where the user will never scroll anyway.

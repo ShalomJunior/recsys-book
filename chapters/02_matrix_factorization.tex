@@ -1,0 +1,224 @@
+\section{The Latent Factor Model (FunkSVD)}
+\label{sec:funksvd}
+
+\subsection{Intuition and Historical Motivation}
+In 2006, Netflix launched the Netflix Prize, offering 1 million dollars to the team that could improve their recommendation algorithm by 10\%. At the time, the industry was dominated by memory-based collaborative filtering (nearest neighbors). A major paradigm shift occurred when Simon Funk published a methodology mapping both users and items to a joint latent factor space of dimensionality $k$. 
+
+The intuition is that users and items can be characterized by "hidden concepts" (embeddings). If we don't know explicit genres, the model might automatically learn that factor 1 represents "action" and factor 2 represents "comedy". If a user loves action (high positive value in factor 1) and a movie is heavily action-oriented (high positive value in factor 1), their alignment—measured mathematically by a dot product—will yield a high predicted rating.
+
+\subsection{Mathematical Definition}
+Let $\mathbf{R} \in \mathbb{R}^{m \times n}$ be the sparse user-item rating matrix. We seek to approximate $\mathbf{R}$ as the product of two dense, low-rank matrices:
+
+\begin{equation}
+    \mathbf{R} \approx \mathbf{P} \mathbf{Q}^T
+\end{equation}
+
+Where:
+\begin{itemize}
+    \item $\mathbf{P} \in \mathbb{R}^{m \times k}$ is the user embedding matrix. The row vector $\mathbf{p}_u$ represents user $u$.
+    \item $\mathbf{Q} \in \mathbb{R}^{n \times k}$ is the item embedding matrix. The row vector $\mathbf{q}_i$ represents item $i$.
+\end{itemize}
+
+The predicted rating $\hat{r}_{u,i}$ is the dot product of the respective latent vectors:
+
+\begin{equation}
+    \hat{r}_{u,i} = \mathbf{p}_u \cdot \mathbf{q}_i^T = \sum_{f=1}^{k} p_{u,f} q_{i,f}
+\end{equation}
+
+To learn these matrices, we optimize a loss function $\mathcal{L}$ over the set of observed ratings $\mathcal{S} = \{(u,i) \mid r_{u,i} \text{ is known}\}$. The objective is to minimize the Mean Squared Error (MSE) while applying $L_2$ regularization:
+
+\begin{equation}
+    \min_{\mathbf{P}, \mathbf{Q}} \sum_{(u,i) \in \mathcal{S}} (r_{u,i} - \mathbf{p}_u \cdot \mathbf{q}_i^T)^2 + \lambda(\|\mathbf{p}_u\|^2 + \|\mathbf{q}_i\|^2)
+\end{equation}
+
+\begin{attention}[The Dual Purpose of $L_2$ Regularization]
+While commonly taught simply as a mechanism to prevent overfitting (by penalizing excessively large weights that memorize the training set), the $L_2$ penalty solves a fundamental mathematical ambiguity in Matrix Factorization. Notice that for any non-zero scalar $c$, $\mathbf{p}_u \cdot \mathbf{q}_i^T = (c \mathbf{p}_u) \cdot (\frac{1}{c} \mathbf{q}_i^T)$. Without regularization ($\lambda = 0$), there are infinitely many equivalent solutions that yield the exact same prediction error. The $L_2$ norm breaks this symmetry by explicitly favoring the unique factorization that minimizes the vector magnitudes, transforming an under-constrained problem into a well-posed one.
+\end{attention}
+
+\subsection{Detailed Explanation: SVD vs. FunkSVD}
+\begin{attention}[Orthogonality Nuance]
+A classical Singular Value Decomposition (SVD) from pure linear algebra ($\mathbf{R} = \mathbf{U} \mathbf{\Sigma} \mathbf{V}^T$) requires $\mathbf{R}$ to be fully dense. Computing it on a sparse rating matrix would strictly require imputing missing values (e.g., filling unobserved ratings with zeroes or means). This severely distorts the data, as a missing interaction does not necessarily imply a zero rating; the user might simply be unaware of the item. FunkSVD sidesteps this by treating it purely as an optimization problem (solved via Stochastic Gradient Descent) strictly over the observed subset $\mathcal{S}$. Consequently, unlike classical SVD, the resulting matrices $\mathbf{P}$ and $\mathbf{Q}$ are \textbf{not} guaranteed to be orthogonal.
+\end{attention}
+
+\subsection{Simple Example}
+Consider a latent space with $k=2$ (conceptually representing "Comedy" and "Action"). 
+User Alice loves comedy but dislikes action: $\mathbf{p}_{Alice} = [0.9, 0.1]$.
+Item \textit{Die Hard} is pure action: $\mathbf{q}_{DieHard} = [0.1, 0.9]$.
+Item \textit{The Office} is pure comedy: $\mathbf{q}_{TheOffice} = [0.9, 0.0]$.
+
+The predicted rating for \textit{Die Hard} is the dot product: $(0.9 \times 0.1) + (0.1 \times 0.9) = 0.18$ (low affinity).
+The predicted rating for \textit{The Office} is: $(0.9 \times 0.9) + (0.1 \times 0.0) = 0.81$ (high affinity).
+
+\subsection{Real Industry Example}
+Netflix aggressively integrated variants of FunkSVD into their production systems during the Netflix Prize. The ability to compress massive rating matrices into $k=50$ or $k=100$ dimensional representations allowed for real-time inference at scale simply by precomputing and caching the dot products.
+
+\subsection{Common Pitfalls}
+\begin{attention}[Feedback Loops and Popularity Bubbles]
+Matrix Factorization is susceptible to feedback loops. If the system recommends popular items, users are more likely to interact with them, which in turn reinforces the item's latent vector magnitude during the next training cycle. Over time, popular items become isolated in a self-reinforcing "popularity bubble".
+\end{attention}
+
+\subsection*{Exercises}
+\begin{enumerate}
+    \item Using the loss function $\mathcal{L}$ defined above, analytically derive the partial derivatives $\frac{\partial \mathcal{L}}{\partial p_{u,f}}$ and $\frac{\partial \mathcal{L}}{\partial q_{i,f}}$ for a single observation $(u,i) \in \mathcal{S}$.
+    \item Explain mathematically why large values of $\lambda$ force the learned embeddings closer to the origin $[0,0,\dots,0]$.
+\end{enumerate}
+
+\subsection*{Top Interview Questions}
+\textbf{1. Why can't we just impute missing ratings with zeros and run a standard SVD algorithm?}
+\newline \textit{Expected focus}: Demonstrate an understanding that the rating matrix is missing-not-at-random (MNAR). Imputing zeros falsely signals that the user actively disliked the item. FunkSVD solves this by optimizing the loss function strictly over the observed non-empty subset $\mathcal{S}$, albeit sacrificing the strict orthogonality guarantees of standard SVD.
+
+\vspace{1em}
+\noindent\textbf{2. Why is an Embedding Lookup theoretically equivalent to a Linear Layer without a bias?}
+\newline \textit{Expected focus}: In modern deep learning frameworks, retrieving the row vector $\mathbf{p}_u$ is computationally implemented as a lookup table. Mathematically, this is strictly identical to multiplying a one-hot encoded user vector $\mathbf{o}_u \in \{0,1\}^m$ by the dense weight matrix $\mathbf{P} \in \mathbb{R}^{m \times k}$. It is a sparse matrix multiplication.
+
+
+\section{Incorporating Biases}
+\label{sec:mf_biases}
+
+\subsection{Intuition and Historical Motivation}
+A pure dot product $\mathbf{p}_u \cdot \mathbf{q}_i^T$ forces the model to explain every rating solely through user-item "taste" interactions. However, empirical data shows heavy structural biases: some users are inherently critical (e.g., Bob averages 2/5), and some movies are universally acclaimed (e.g., \textit{The Godfather} averages 4.8/5). 
+
+If we rely solely on the dot product, the latent vectors must simultaneously encode that "Bob is harsh", "\textit{The Godfather} is popular", and "Bob dislikes Mafia movies". Forcing the latent factors to capture these obvious global offsets wastes their representational capacity. Instead, we can structurally decompose the prediction into a \textbf{Baseline Estimate} (the global systematic effects) and the \textbf{Personal Preference} (the complex interaction).
+
+\subsection{Mathematical Definition}
+To decouple these baseline effects from the interaction dynamics, we modify the prediction equation to explicitly include scalar bias terms:
+
+\begin{equation}
+    \hat{r}_{u,i} = \mu + b_u + b_i + \mathbf{p}_u \cdot \mathbf{q}_i^T
+\end{equation}
+
+Where:
+\begin{itemize}
+    \item $\mu$ is the global average rating across all items and users.
+    \item $b_u$ is the user bias (deviation from the global average).
+    \item $b_i$ is the item bias.
+\end{itemize}
+
+The optimization problem is updated to penalize the magnitudes of these learned biases (excluding the fixed constant $\mu$) to prevent them from absorbing the entire signal:
+
+\begin{equation}
+    \min_{\mathbf{P}, \mathbf{Q}, b_u, b_i} \sum_{(u,i) \in \mathcal{S}} (r_{u,i} - \hat{r}_{u,i})^2 + \lambda(\|\mathbf{p}_u\|^2 + \|\mathbf{q}_i\|^2 + b_u^2 + b_i^2)
+\end{equation}
+
+\subsection{Simple Example}
+Assume the global average rating on a platform is $\mu = 3.5$.
+User Bob is very generous, generally rating $0.5$ stars higher than average: $b_{Bob} = +0.5$.
+The movie \textit{The Room} is widely considered terrible, generally rated $2.0$ stars below average: $b_{TheRoom} = -2.0$.
+Even if their latent vectors perfectly disagree ($\mathbf{p}_{Bob} \cdot \mathbf{q}_{TheRoom}^T = -0.5$), the baseline prediction anchors the result:
+$\hat{r} = 3.5 + 0.5 - 2.0 - 0.5 = 1.5$.
+
+\subsection{Common Pitfalls}
+\begin{attention}[The Cold Start Problem]
+Matrix Factorization (with or without biases) relies entirely on historical interactions $\mathcal{S}$ to update the embeddings via gradient descent. When a completely new user or item arrives (zero historical interactions), the model has no gradient signal to update their randomly initialized vectors. The system mathematically collapses and must fall back on global popularity heuristics ($\mu + b_i$) or external Content-Based metadata.
+\end{attention}
+
+\subsection*{Exercises}
+\begin{enumerate}
+    \item Compute the total number of trainable parameters in a biased Matrix Factorization model for a platform with $100,000$ users and $50,000$ items, using $k=64$ latent factors.
+    \item Derive the partial derivative $\frac{\partial \mathcal{L}}{\partial b_u}$ for the biased loss function.
+\end{enumerate}
+
+\subsection*{Top Interview Question}
+\textbf{Why do we apply $L_2$ regularization to the user and item biases ($b_u$, $b_i$), but never to the global mean $\mu$?}
+\newline \textit{Expected focus}: The global mean $\mu$ is a fixed empirical constant derived directly from the dataset, not a learned parameter. Regularizing it would incorrectly pull the baseline prediction toward zero, introducing a permanent structural bias to the entire network.
+
+
+\section{Alternating Least Squares (ALS) and Implicit Feedback}
+\label{sec:mf_als}
+
+\subsection{Intuition and Historical Motivation}
+While Stochastic Gradient Descent (SGD) is mathematically elegant, it presents massive engineering challenges at an industrial scale. SGD is inherently sequential; updating $\mathbf{p}_u$ requires the latest value of $\mathbf{q}_i$, making it exceptionally difficult to distribute across a cluster of thousands of machines. Furthermore, platforms like Spotify or YouTube rarely have explicit ratings (1-5 stars); they rely on implicit feedback (clicks, watch time, play counts). 
+
+\subsection{Mathematical Definition: ALS}
+The loss function for Matrix Factorization is non-convex with respect to both $\mathbf{P}$ and $\mathbf{Q}$ simultaneously. However, if we freeze one matrix (e.g., $\mathbf{Q}$), the loss function becomes strictly convex with respect to the other ($\mathbf{P}$). It collapses into a massive set of independent Ridge Regressions.
+
+The Alternating Least Squares (ALS) algorithm exploits this structural property:
+\begin{enumerate}
+    \item Initialize $\mathbf{P}$ and $\mathbf{Q}$ randomly.
+    \item \textbf{Step A}: Freeze $\mathbf{Q}$. Solve the analytical Ridge Regression to find the optimal $\mathbf{P}$. 
+    \item \textbf{Step B}: Freeze $\mathbf{P}$. Solve the analytical Ridge Regression to find the optimal $\mathbf{Q}$.
+    \item Repeat Steps A and B until convergence.
+\end{enumerate}
+
+\subsection{Mathematical Proof of ALS Parallelizability vs. SGD}
+When we freeze the item matrix $\mathbf{Q}$, the global loss function $\mathcal{L}$ elegantly decomposes into a sum of independent local loss functions for each user:
+
+\begin{equation}
+    \mathcal{L}(\mathbf{P}) = \sum_{u=1}^{m} \left[ \sum_{i} (r_{u,i} - \mathbf{p}_u \cdot \mathbf{q}_i^T)^2 + \lambda \|\mathbf{p}_u\|^2 \right] = \sum_{u=1}^{m} \mathcal{L}_u(\mathbf{p}_u)
+\end{equation}
+
+Because $\mathcal{L}_{Alice}$ does not contain the vector $\mathbf{p}_{Bob}$, the partial derivative $\frac{\partial \mathcal{L}}{\partial \mathbf{p}_{Alice}}$ depends strictly on Alice's historical interactions and the frozen matrix $\mathbf{Q}$. The optimization of Alice's vector is mathematically decoupled from Bob's. A cluster can therefore distribute millions of users across thousands of CPU cores, solving for them simultaneously with zero inter-node communication.
+
+Conversely, standard SGD updates parameters per interaction $(u,i)$. If Alice interacts with \textit{Dune}, SGD immediately modifies the item vector $\mathbf{q}_{Dune}$. If Bob also interacted with \textit{Dune}, his gradient computation now depends on Alice's update. This inherent sequential coupling creates memory locks and conflicts, making naive SGD extremely difficult to parallelize efficiently (though modern systems use asynchronous techniques like Hogwild! to mitigate this).
+
+\subsection{Mathematical Definition: Implicit Feedback}
+To handle implicit data (e.g., $r_{u,i}$ is the number of times a user listened to a track), Hu, Koren, and Volinsky (2008) introduced a structural modification to ALS. They binarized the preference $p_{u,i} \in \{0, 1\}$ (did the user interact or not?) and introduced a confidence matrix $\mathbf{C}$:
+
+\begin{equation}
+    c_{u,i} = 1 + \alpha r_{u,i}
+\end{equation}
+
+Where $\alpha$ is a hyperparameter scaling the rate at which confidence increases with observations. The ALS loss function is modified to weigh the errors by this confidence:
+
+\begin{equation}
+    \min_{\mathbf{P}, \mathbf{Q}} \sum_{u,i} c_{u,i} (p_{u,i} - \mathbf{p}_u \cdot \mathbf{q}_i^T)^2 + \lambda(\|\mathbf{p}_u\|^2 + \|\mathbf{q}_i\|^2)
+\end{equation}
+
+\subsection{Real Industry Example}
+In its early architectural iterations, Spotify generated its highly acclaimed "Discover Weekly" playlists using Implicit ALS. The algorithm was heavily favored over SGD because the alternating Ridge Regressions could be distributed across massive Apache Spark clusters, processing billions of implicit track plays within strict weekly batch-processing deadlines.
+
+\section{Bayesian Personalized Ranking (BPR)}
+\label{sec:bpr}
+
+\subsection{Intuition and Historical Motivation}
+When a user opens an application like YouTube, they do not care if the internal neural network predicted a score of $0.8$ or $0.9$ for a video. They only care that the best video is at Rank 1, and the second best is at Rank 2. Before 2009, engineers forced models to predict absolute numbers (\textit{Pointwise} learning, a regression task). Steffen Rendle caused a paradigm shift by arguing that recommendation is fundamentally a ranking problem. 
+
+Instead of predicting an absolute score for a single item, BPR trains the model to look at \textit{two} items simultaneously and predict which one should be ranked higher. This is called \textit{Pairwise} learning. BPR became the absolute standard objective function for implicit feedback data, proving that training on pairs yields vastly superior NDCG and MAP scores.
+
+\subsection{Mathematical Definition}
+BPR operates on triplets of data $(u, i, j)$, where:
+\begin{itemize}
+    \item $u$ is the user.
+    \item $i$ is a \textbf{positive item} (an item the user interacted with).
+    \item $j$ is a \textbf{negative item} (an item the user has not interacted with).
+\end{itemize}
+
+The core assumption is that user $u$ prefers item $i$ over item $j$. Let $\hat{x}_{u,i} = \mathbf{p}_u \cdot \mathbf{q}_i^T$ and $\hat{x}_{u,j} = \mathbf{p}_u \cdot \mathbf{q}_j^T$ be the predicted scores. We define the difference:
+\begin{equation}
+    \hat{x}_{u,i,j} = \hat{x}_{u,i} - \hat{x}_{u,j}
+\end{equation}
+
+We pass this difference through a Sigmoid function $\sigma(x)$ to obtain the probability that $i$ is ranked higher than $j$:
+\begin{equation}
+    P(i >_u j) = \sigma(\hat{x}_{u,i} - \hat{x}_{u,j})
+\end{equation}
+
+The BPR Loss Function to minimize is therefore the negative log-likelihood (equivalent to Binary Cross Entropy on the score difference):
+\begin{equation}
+    \mathcal{L}_{BPR} = - \sum_{(u,i,j)} \ln \sigma(\hat{x}_{u,i} - \hat{x}_{u,j}) + \lambda\|\Theta\|^2
+\end{equation}
+
+\subsection{Detailed Explanation}
+If the model correctly scores the positive item much higher than the negative item, the difference is a large positive number. The sigmoid approaches $1$, $\ln(1)$ approaches $0$, and the loss is $0$. The model is satisfied.
+Conversely, if the model mistakenly scores the negative item higher, the difference becomes negative. The sigmoid approaches $0$, $\ln(0)$ explodes to negative infinity, and the minus sign turns it into a massive positive loss. The model is heavily penalized. During backpropagation, the gradients will simultaneously pull the user's vector closer to item $i$ and push it away from item $j$.
+
+\subsection{Real Industry Example}
+Because BPR requires sampling a negative item $j$ for every positive item $i$, the algorithm's quality depends entirely on \textbf{Negative Sampling}. At companies like TikTok or Criteo, using uniform random sampling is insufficient because most random items are completely irrelevant (like teaching a chess AI by playing against a toddler). Instead, they use "Hard Negative Sampling"—picking negative items that are highly popular or currently ranked high by the model, forcing the algorithm to learn extremely fine-grained distinctions between "good" and "great".
+
+\subsection{Common Pitfalls}
+\begin{attention}[False Negatives]
+When sampling item $j$ as a "negative" simply because the user hasn't clicked it, there is a risk that the user would actually love it but just hasn't seen it yet. This is a False Negative. The model artificially penalizes a potentially excellent recommendation. Advanced BPR implementations attempt to mitigate this by down-weighting negatives that have high structural similarity to known positives.
+\end{attention}
+
+\subsection*{Exercises}
+\begin{enumerate}
+    \item If a BPR model is perfectly confident and correct ($\hat{x}_{u,i}$ is infinitely larger than $\hat{x}_{u,j}$), what is the exact mathematical value of the loss $\mathcal{L}_{BPR}$ for that triplet?
+    \item If you increase the number of negative samples $j$ for every single positive item $i$ (e.g., comparing 1 positive to 5 negatives), what is the impact on the training time of a standard SGD-based BPR model?
+\end{enumerate}
+
+\subsection*{Top Interview Question}
+\textbf{Why does BPR optimization often suffer from numerical instability (Score Shifting), and how does it affect downstream tasks?}
+\newline \textit{Expected focus}: Because BPR only penalizes the \textit{relative distance} between $\hat{x}_{u,i}$ and $\hat{x}_{u,j}$ rather than their absolute magnitudes, the raw numbers can drift to infinity over many training epochs (e.g., pos: 10,000.5, neg: 10,000.0). If these raw predictions are fed into a downstream model (like a Logistic Regression for CTR), the massive numbers will blow up the gradients or cause NaN errors. A regularization penalty anchoring the absolute scores close to zero is required.
+
+\subsection{Link to Future Chapters}
+Matrix Factorization successfully embedded users and items into a shared latent space, and BPR provided the optimal way to rank them. However, the dot product $\mathbf{p}_u \cdot \mathbf{q}_i^T$ is a strictly linear operation, fundamentally limiting the model's ability to capture complex, non-linear feature interactions (like time of day or device type). In the next chapter, we will break this linearity constraint by feeding these exact same embeddings into deep neural architectures, exploring \textbf{Factorization Machines} and the \textbf{Two-Tower} paradigm.

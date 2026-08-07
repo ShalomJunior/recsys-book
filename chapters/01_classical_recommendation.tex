@@ -1,0 +1,269 @@
+\section{Evaluation Metrics (NDCG, MAP)}
+\label{sec:eval_metrics}
+
+\subsection{Intuition and Historical Motivation}
+Before designing complex recommendation architectures, it is imperative to establish rigorous mathematical frameworks for evaluating quality. Historically, predictive systems were evaluated using regression metrics like Mean Squared Error (MSE). However, recommendation is fundamentally a ranking problem. A user does not care if the system correctly predicts they would rate a movie $4.2$ instead of $4.1$; they only care that the most relevant movies appear at the very top of their screen. Modern systems must present a top-$N$ list that maximizes user satisfaction, heavily penalizing relevant items that appear too far down the list.
+
+\subsection{Mathematical Definition: Precision@K and Recall@K}
+Before defining complex ranking metrics, we must formalize the foundational binary metrics for a top-$K$ recommendation list. Let $\mathcal{R}_u$ be the set of items actually relevant to user $u$, and $\hat{\mathcal{I}}_{u,K}$ be the set of $K$ items recommended by the system.
+
+\textbf{Precision@K} measures the proportion of recommended items that are actually relevant (accuracy of the recommendations):
+\begin{equation}
+    P@K = \frac{|\mathcal{R}_u \cap \hat{\mathcal{I}}_{u,K}|}{|\hat{\mathcal{I}}_{u,K}|} = \frac{|\mathcal{R}_u \cap \hat{\mathcal{I}}_{u,K}|}{K}
+\end{equation}
+
+\textbf{Recall@K} measures the proportion of all relevant items that the system successfully recommended (coverage of the recommendations):
+\begin{equation}
+    R@K = \frac{|\mathcal{R}_u \cap \hat{\mathcal{I}}_{u,K}|}{|\mathcal{R}_u|}
+\end{equation}
+
+\subsection{Mathematical Definition: MAP@K}
+Mean Average Precision (MAP) originates from Information Retrieval. It assumes binary relevance: an item is either relevant ($1$) or irrelevant ($0$). Let $rel(i) \in \{0, 1\}$ indicate the relevance of the item at rank $i$.
+
+Building upon Precision@K, the Average Precision at cutoff $K$ ($AP@K$) for a single user is the average of the $P@i$ scores computed at every position $i \le K$ where a relevant item is found. It is strictly normalized by the maximum possible number of relevant items in the top $K$:
+
+\begin{equation}
+    AP@K = \frac{1}{\min(K, |\mathcal{R}_u|)} \sum_{i=1}^{K} P@i \cdot rel(i)
+\end{equation}
+
+MAP@K is the mean of the Average Precision at $K$ scores computed across the entire set of users $\mathcal{U}$:
+
+\begin{equation}
+    MAP@K = \frac{1}{|\mathcal{U}|} \sum_{u \in \mathcal{U}} AP@K_u
+\end{equation}
+
+\subsection{Mathematical Definition: NDCG}
+Normalized Discounted Cumulative Gain (NDCG) introduces a framework that handles graded relevance scores (e.g., ratings from $1$ to $5$). The Discounted Cumulative Gain (DCG) up to rank $N$ is defined by penalizing the relevance score logarithmically based on its position $i$:
+
+\begin{equation}
+    DCG_N = \sum_{i=1}^{N} \frac{2^{rel(i)} - 1}{\log_2(i + 1)}
+\end{equation}
+
+To normalize the metric, we compute the Ideal DCG ($IDCG_N$), which is the $DCG$ obtained if the recommendations were perfectly sorted by relevance. NDCG is then defined as:
+
+\begin{equation}
+    NDCG_N = \frac{DCG_N}{IDCG_N}
+\end{equation}
+
+\subsection{Simple Example}
+Consider a system recommending 3 items to a user. The items have actual graded relevance scores of $3, 1, 2$. 
+If the system ranks them as $[Item_A (3), Item_B (1), Item_C (2)]$, the DCG at rank 3 is:
+$DCG_3 = \frac{2^3-1}{\log_2(2)} + \frac{2^1-1}{\log_2(3)} + \frac{2^2-1}{\log_2(4)} = 7 + 0.63 + 1.5 = 9.13$.
+
+The ideal ranking is $[Item_A (3), Item_C (2), Item_B (1)]$.
+$IDCG_3 = \frac{2^3-1}{\log_2(2)} + \frac{2^2-1}{\log_2(3)} + \frac{2^1-1}{\log_2(4)} = 7 + 1.89 + 0.5 = 9.39$.
+The NDCG is $9.13 / 9.39 \approx 0.97$.
+
+\subsection{Real Industry Example}
+Search engines like Google and e-commerce platforms like Amazon heavily rely on NDCG for A/B testing ranking algorithms. It perfectly aligns with the business reality that users rarely click past the first page of results.
+
+\subsection{Common Pitfalls}
+\begin{attention}[Binary vs Graded Constraint]
+While MAP strongly rewards placing relevant items at the top of the ranking, it cannot capture graded relevance. A user might prefer a "highly relevant" item over a "marginally relevant" one, a nuance that binary metrics fail to represent.
+\end{attention}
+
+\subsection*{Exercises}
+\begin{enumerate}
+    \item Prove that $NDCG_N$ is strictly bounded between 0 and 1.
+    \item Calculate the $AP$ for a ranking of 5 items where the relevant items are at positions 1, 3, and 5. (Assume the user has exactly 4 relevant items in total in the catalog).
+\end{enumerate}
+
+\subsection*{Top Interview Question}
+\textbf{How do you evaluate a ranking algorithm offline, and what are the tradeoffs between MAP and NDCG?}
+\newline \textit{Expected focus}: Demonstrate an understanding that MAP is strictly for binary relevance and lacks positional discounting, while NDCG handles graded relevance and models user patience logarithmically. Mention IDCG for cross-user normalization.
+
+
+\section{Content-Based Filtering}
+\label{sec:content_based}
+
+\subsection{Intuition and Historical Motivation}
+Content-based filtering relies on the intrinsic attributes of the items and the explicit or implicit profiles of the users. Unlike collaborative approaches that leverage the "wisdom of the crowd," content-based systems operate strictly in isolation for each user. Historically, this approach was popularized by early news recommendation systems, which needed to recommend articles based on text semantics rather than user interaction history.
+
+\begin{definition}[Content-Based Assumption]
+If a user has shown preference for an item with a specific set of features in the past, they will exhibit a similar preference for unobserved items sharing those identical features.\qed
+\end{definition}
+
+\subsection{Mathematical Definition}
+The first step in a content-based architecture is constructing a formal representation for every item. Let $\mathbf{x}_i \in \mathbb{R}^d$ be the feature vector for item $i$ (e.g., a TF-IDF vector).
+
+To generate recommendations, the system must construct a user profile $\mathbf{p}_u \in \mathbb{R}^d$ residing in the same vector space. A foundational formulation is the mean vector (centroid) of the items the user has positively interacted with, denoted as $\mathcal{I}_u^+$:
+
+\begin{equation}
+    \mathbf{p}_u = \frac{1}{|\mathcal{I}_u^+|} \sum_{i \in \mathcal{I}_u^+} \mathbf{x}_i
+\end{equation}
+
+\begin{attention}[Defining "Positive Interaction" and Implicit Feedback]
+A common pitfall is misunderstanding $\mathcal{I}_u^+$. A "positive interaction" is not a universal event; it is a strict modeling choice that converts raw behavior into a preference signal. For instance, clicking a YouTube video and leaving after 5 seconds is not positive. Netflix might require watching 80\% of a movie, while Spotify might require a "Save to Playlist". In modern architectures, systems rarely ask users explicitly what they like (explicit feedback like 5-star ratings); instead, they infer preferences from behavior (implicit feedback like watch time, clicks, and purchases). Therefore, $\mathcal{I}_u^+$ only contains items that cross this behavioral threshold, completely ignoring items the user disliked or abandoned, to ensure the centroid $\mathbf{p}_u$ accurately reflects true affinity.
+\end{attention}
+
+To generate recommendations, the system computes the similarity between the user's profile $\mathbf{p}_u$ and candidate items $\mathbf{x}_i$ using Cosine Similarity:
+
+\begin{equation}
+    \text{score}(u, i) = \cos(\mathbf{p}_u, \mathbf{x}_i) = \frac{\mathbf{p}_u \cdot \mathbf{x}_i}{\|\mathbf{p}_u\| \|\mathbf{x}_i\|}
+\end{equation}
+
+\subsection{Simple Example}
+Imagine a movie system with two features: $[\text{Action}, \text{Comedy}]$.
+Movie A is $[1, 0]$ (Pure Action). Movie B is $[0, 1]$ (Pure Comedy).
+If a user likes Movie A, their profile becomes $\mathbf{p}_u = [1, 0]$.
+If a new Movie C is released with features $[0.8, 0.2]$ (Mostly Action), the score is the dot product: $1 \cdot 0.8 + 0 \cdot 0.2 = 0.8$. The system will strongly recommend Movie C.
+
+\subsection{Real Industry Example}
+Pandora Radio is famous for its "Music Genome Project," a highly sophisticated content-based system where human analysts scored songs across hundreds of musical attributes (syncopation, key tonality, etc.) to recommend acoustically similar tracks.
+
+\subsection{Common Pitfalls}
+\begin{attention}[The Filter Bubble]
+The primary structural flaw of content-based filtering is over-specialization. Because the system can only recommend items mathematically similar to what the user has already consumed, it possesses zero serendipity. This creates an isolating feedback loop known as the "Filter Bubble".
+\end{attention}
+
+\subsection*{Exercises}
+\begin{enumerate}
+    \item Explain why Cosine Similarity is generally preferred over Euclidean Distance for comparing TF-IDF vectors.
+    \item How does a Content-Based system handle a completely new user (Cold Start problem)?
+\end{enumerate}
+
+\subsection*{Top Interview Question}
+\textbf{Explain the "Filter Bubble" and how a purely Content-Based system exacerbates it.}
+\newline \textit{Expected focus}: Explain that content-based filtering only recommends items sharing exact feature vectors with historical positive interactions, resulting in zero serendipity and an echo chamber. Mention that Collaborative Filtering inherently mitigates this by introducing the "wisdom of the crowd."
+
+
+\section{User-Based Collaborative Filtering}
+\label{sec:user_based_cf}
+
+\subsection{Intuition and Historical Motivation}
+Collaborative filtering represents a paradigm shift from content-based approaches by circumventing the need for explicit domain knowledge or item metadata. The foundational premise is highly intuitive: "tell me who your friends are, and I will tell you what you like." Originally pioneered in the mid-1990s by the GroupLens project for Usenet news recommendation \cite{resnick1994grouplens}, this methodology demonstrated that the collective wisdom of the crowd could effectively substitute human curators. 
+
+\begin{definition}[Collaborative Filtering]
+Collaborative filtering models user preferences by analyzing historical interactions between a set of users $\mathcal{U}$ and a set of items $\mathcal{I}$, strictly independently of the underlying item characteristics.\qed
+\end{definition}
+
+\subsection{Mathematical Definition}
+Consider a partially observed user-item rating matrix $\mathbf{R} \in \mathbb{R}^{|\mathcal{U}| \times |\mathcal{I}|}$. 
+The similarity between two users $u$ and $v$ is computed based on their co-rated items $\mathcal{I}_{u,v}$, using the Pearson Correlation Coefficient:
+
+\begin{equation}
+    s(u,v) = \frac{\sum_{j \in \mathcal{I}_{u,v}} (r_{u,j} - \mu_u)(r_{v,j} - \mu_v)}{\sqrt{\sum_{j \in \mathcal{I}_{u,v}} (r_{u,j} - \mu_u)^2} \sqrt{\sum_{j \in \mathcal{I}_{u,v}} (r_{v,j} - \mu_v)^2}}
+\end{equation}
+
+Once similarities are computed, the algorithm selects a neighborhood $\mathcal{N}(u)$ of the $K$ most similar users. The prediction for an unrated target item $i$ is formulated as a deviation from the active user's baseline mean rating to correct for individual biases:
+
+\begin{equation}
+    \hat{r}_{u,i} = \mu_u + \frac{\sum_{v \in \mathcal{N}(u)} s(u,v) \cdot (r_{v,i} - \mu_v)}{\sum_{v \in \mathcal{N}(u)} |s(u,v)|}
+\end{equation}
+
+To visually conceptualize this, Figure~\ref{fig:user_based_cf_tikz} illustrates the relationship between the active user and their neighborhood within a bipartite graph framework.
+
+\begin{figure}[htbp]
+    \centering
+    \begin{tikzpicture}[
+        node distance=2.5cm,
+        user/.style={circle, draw=black, fill=white, thick, minimum size=1cm, align=center},
+        item/.style={rectangle, draw=black, fill=white, thick, minimum size=1cm, align=center},
+        edge/.style={-, thick},
+        target/.style={->, dashed, thick}
+    ]
+        % Users
+        \node[user] (u1) at (0, 4) {$u_{target}$};
+        \node[user] (u2) at (0, 2) {$v_1$};
+        \node[user] (u3) at (0, 0) {$v_2$};
+        
+        % Items
+        \node[item] (i1) at (4, 4) {$i_1$};
+        \node[item] (i2) at (4, 2) {$i_2$};
+        \node[item] (i3) at (4, 0) {$i_{target}$};
+        
+        % Historical Interactions
+        \draw[edge] (u1) -- node[above, sloped] {$r_{u,1}$} (i1);
+        \draw[edge] (u1) -- node[above, sloped, near start] {$r_{u,2}$} (i2);
+        
+        \draw[edge] (u2) -- node[above, sloped, near end] {$r_{v_1,1}$} (i1);
+        \draw[edge] (u2) -- node[below, sloped] {$r_{v_1,3}$} (i3);
+        
+        \draw[edge] (u3) -- node[above, sloped, near start] {$r_{v_2,2}$} (i2);
+        \draw[edge] (u3) -- node[below, sloped] {$r_{v_2,3}$} (i3);
+        
+        % Neighborhood similarity indicator
+        \draw[<->, dashed] (u1) edge[bend right=45] node[left] {$s(u, v_1)$} (u2);
+        \draw[<->, dashed] (u1) edge[bend right=60] node[left] {$s(u, v_2)$} (u3);
+        
+        % Target prediction
+        \draw[target] (u1) -- node[above, sloped] {$\hat{r}_{u,3}$} (i3);
+        
+    \end{tikzpicture}
+    \caption{Conceptual diagram of User-based Collaborative Filtering.}
+    \label{fig:user_based_cf_tikz}
+\end{figure}
+
+
+\subsection{Simple Example}
+Consider two users evaluating movies on a 1-5 scale.
+User $u$: rates Movie A (4), Movie B (5). Mean = 4.5.
+User $v$: rates Movie A (2), Movie B (3). Mean = 2.5.
+Both users strongly prefer Movie B over Movie A. Their mean-centered ratings for A and B are identical: $[-0.5, +0.5]$. Their Pearson correlation is exactly $1.0$, indicating perfect alignment in taste dynamics despite a severe difference in rating harshness.
+
+\subsection{Real Industry Example}
+GroupLens successfully deployed this architecture in the 1990s to filter thousands of daily Usenet articles, proving the viability of automated community-driven recommendations.
+
+\subsection{Common Pitfalls}
+\begin{attention}[The Gray Sheep Problem]
+A direct consequence of data sparsity is the Gray Sheep problem: users with highly eclectic tastes will exhibit negligible correlation with the general user base. Lacking mathematically significant "peers", the mechanism fails entirely to generate personalized recommendations for them.
+\end{attention}
+
+\subsection*{Exercises}
+\begin{enumerate}
+    \item Demonstrate mathematically why omitting the mean-centering step ($\mu_u$, $\mu_v$) makes the algorithm vulnerable to optimistic/pessimistic raters.
+    \item What is the computational complexity of computing the full user-user similarity matrix?
+\end{enumerate}
+
+\subsection*{Top Interview Question}
+\textbf{How does mean-centering the Pearson Correlation Coefficient structurally improve User-Based CF predictions?}
+\newline \textit{Expected focus}: It normalizes the rating biases between "optimistic" and "harsh" users. By measuring the deviation from the user's personal baseline rather than the absolute rating magnitude, the algorithm mathematically aligns the underlying taste dynamics.
+
+
+\section{Item-Based Collaborative Filtering}
+\label{sec:item_based_cf}
+
+\subsection{Intuition and Historical Motivation}
+As discussed, computing the $\mathcal{O}(|\mathcal{U}|^2)$ user similarity matrix is computationally intractable for systems with millions of users. Furthermore, user profiles are highly volatile. To circumvent these limitations, researchers at Amazon \cite{linden2003amazon} and the University of Minnesota \cite{sarwar2001item} proposed a transposed architecture. Instead of finding similar users, the algorithm computes similarities between items based on user interaction patterns. The foundational premise shifts to: "Users who liked item $A$ also liked item $B$." 
+
+\subsection{Mathematical Definition}
+For two items $i$ and $j$, the similarity is calculated using the subset of users who have rated both items ($\mathcal{U}_{i,j}$). Using Adjusted Cosine Similarity, the correlation $s(i,j)$ is:
+
+\begin{equation}
+    s(i,j) = \frac{\sum_{u \in \mathcal{U}_{i,j}} (r_{u,i} - \mu_u)(r_{u,j} - \mu_u)}{\sqrt{\sum_{u \in \mathcal{U}_{i,j}} (r_{u,i} - \mu_u)^2} \sqrt{\sum_{u \in \mathcal{U}_{i,j}} (r_{u,j} - \mu_u)^2}}
+\end{equation}
+
+When predicting $\hat{r}_{u,i}$ for a target item $i$, the system looks at the items $\mathcal{I}_u$ the user has already rated. It selects the items most similar to $i$ (neighborhood $\mathcal{N}(i)$) and computes a similarity-weighted sum:
+
+\begin{equation}
+    \hat{r}_{u,i} = \frac{\sum_{j \in \mathcal{N}(i) \cap \mathcal{I}_u} s(i,j) \cdot r_{u,j}}{\sum_{j \in \mathcal{N}(i) \cap \mathcal{I}_u} |s(i,j)|}
+\end{equation}
+
+\subsection{Simple Example}
+Assume many users who bought "Harry Potter 1" also bought "Harry Potter 2". The mathematical correlation $s(HP1, HP2)$ will be extremely high, say $0.95$. If a new user buys "Harry Potter 1" and rates it a $5$, the system will directly multiply this $5$ by the $0.95$ similarity score to strongly predict that the user will also enjoy "Harry Potter 2".
+
+\subsection{Real Industry Example}
+This exact algorithmic shift powered Amazon's early "Customers who bought this item also bought" feature, proving that collaborative filtering could be scaled to millions of customers through offline item-similarity batch processing.
+
+\subsection{Common Pitfalls}
+\begin{attention}[Popularity Bias]
+Item-Based CF heavily suffers from popularity bias. Universally popular items (e.g., a blockbuster movie) will naturally co-occur with almost everything, dominating the similarity matrices and crowding out niche, highly relevant discoveries.
+\end{attention}
+
+\subsection{Link to Future Chapters}
+While Item-Based CF solves the scalability issues of User-Based CF, both methods suffer severely from data sparsity (the vast majority of the rating matrix remains empty). This structural flaw directly motivated the adoption of latent-space models. In the next chapter, we will abandon neighborhood approaches entirely to explore \textbf{Matrix Factorization}, where users and items are embedded into a shared latent mathematical space.
+
+\subsection*{Exercises}
+\begin{enumerate}
+    \item Explain the two primary reasons why the Item-Item similarity matrix is more stable than the User-User similarity matrix.
+    \item Discuss strategies to penalize "blockbuster" items when calculating item-item similarities to mitigate popularity bias.
+\end{enumerate}
+
+\subsection*{Top Interview Questions}
+\textbf{1. Why did early industry giants transition from User-Based to Item-Based Collaborative Filtering?}
+\newline \textit{Expected focus}: Computational complexity. The $\mathcal{O}(|\mathcal{U}|^2)$ user similarity matrix is impossible to compute in real-time for millions of users. The item catalog is generally much smaller ($|\mathcal{I}| \ll |\mathcal{U}|$), and item similarities are temporally stable, allowing for offline batch precomputation.
+
+\vspace{1em}
+\noindent\textbf{2. What is the "Cold Start" problem, and how do Classical CF algorithms handle it?}
+\newline \textit{Expected focus}: Pure Collaborative Filtering algorithms fail completely for new users or new items because they rely entirely on the interaction matrix (data sparsity). A hybrid approach falling back on Content-Based Filtering or global popularity is structurally required to bootstrap the system.
+
